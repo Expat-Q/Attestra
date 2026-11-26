@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-main: #f8faf9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f3;
+  --text-primary: #18231f;
+  --text-secondary: #66736d;
+  --border-default: #e5eae7;
+  --accent-primary: #16865b;
+  --accent-primary-hover: #126e4b;
+  --accent-subtle: #eaf5ef;
+
+  --status-agreed-bg: #eaf5ef;
+  --status-agreed-text: #136f4c;
+  --status-agreed-border: #bfe3cf;
+
+  --status-missing-bg: #fef7e6;
+  --status-missing-text: #945d05;
+  --status-missing-border: #f3d79b;
+
+  --status-contradicted-bg: #fdf0ef;
+  --status-contradicted-text: #b42318;
+  --status-contradicted-border: #f4c2be;
+
+  --status-neutral-bg: #f1f4f2;
+  --status-neutral-text: #52605a;
+  --status-neutral-border: #dce2df;
+}
+
+.dark {
+  --bg-main: #111714;
+  --bg-surface: #19211d;
+  --bg-elevated: #202a25;
+  --text-primary: #f0f4f1;
+  --text-secondary: #9aa9a0;
+  --border-default: #303b34;
+  --accent-primary: #42b883;
+  --accent-primary-hover: #52c994;
+  --accent-subtle: #182c22;
+
+  --status-agreed-bg: #162e23;
+  --status-agreed-text: #62d19e;
+  --status-agreed-border: #254d3a;
+
+  --status-missing-bg: #2d2312;
+  --status-missing-text: #f3c15a;
+  --status-missing-border: #4d3b1b;
+
+  --status-contradicted-bg: #321918;
+  --status-contradicted-text: #f5867d;
+  --status-contradicted-border: #5a2b29;
+
+  --status-neutral-bg: #202924;
+  --status-neutral-text: #a5b4ac;
+  --status-neutral-border: #334039;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@keyframes attestra-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: attestra-fade-up 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.attestra-hero-grid {
+  background-image: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--border-default) 55%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--border-default) 55%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 80% 75% at 50% 35%, #000 55%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 75% at 50% 35%, #000 55%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

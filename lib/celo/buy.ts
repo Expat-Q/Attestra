@@ -1,0 +1,119 @@
+import type { ExternalSnippet } from "@/lib/ai/grounding";
+
+export interface CeloBuyResult {
+  configured: boolean;
+  txHash?: string;
+  snippets: ExternalSnippet[];
+  error?: string;
+}
+
+/**
+ * Calls a Celo `buy` (usebuy.ai) x402-gated data/search service when
+ * AGENT_WALLET_PRIVATE_KEY and CELO_BUY_ENDPOINT are configured.
+ * Never fabricates a transaction hash.
+ */
+export async function queryCeloBuyService(
+  query: string
+): Promise<CeloBuyResult> {
+  const endpoint = process.env.CELO_BUY_ENDPOINT;
+  const agentPk = process.env.AGENT_WALLET_PRIVATE_KEY;
+
+  if (!endpoint || !agentPk) {
+    return {
+      configured: false,
+      snippets: [],
+      error: "AGENT_WALLET_PRIVATE_KEY or CELO_BUY_ENDPOINT not configured",
+    };
+  }
+
+  try {
+    // Dynamic import to avoid bundling server-only signing into client chunks
+    const { privateKeyToAccount } = await import("viem/accounts");
+    const { createPublicClient, http } = await import("viem");
+    const { celo } = await import("viem/chains");
+    const { buildX402PaymentHeader } = await import("@/lib/celo/x402Client");
+
+    const account = privateKeyToAccount(agentPk as `0x${string}`);
+    const publicClient = createPublicClient({
+      chain: celo,
+      transport: http("https://forno.celo.org"),
+    });
+
+    const body = JSON.stringify({ query: query.slice(0, 200) });
+    let res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+
+    let txHash: string | undefined;
+
+    if (res.status === 402) {
+      const challenge = await res.json().catch(() => ({}));
+      if (!challenge?.paymentRequirements) {
+        return {
+          configured: true,
+          snippets: [],
+          error: "Celo Buy endpoint returned 402 without paymentRequirements.",
+        };
+      }
+
+      const xPayment = await buildX402PaymentHeader({
+        publicClient: publicClient as unknown as Parameters<
+          typeof buildX402PaymentHeader
+        >[0]["publicClient"],
+        signerAddress: account.address,
+        requirements: challenge.paymentRequirements,
+        signTypedDataAsync: (typedData) =>
+          account.signTypedData(typedData as never),
+      });
+
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-PAYMENT": xPayment,
+        },
+        body,
+      });
+
+      txHash = res.headers.get("x-payment-tx") || undefined;
+    }
+
+    if (!res.ok) {
+      return {
+        configured: true,
+        snippets: [],
+        error: `Celo Buy returned HTTP ${res.status}`,
+      };
+    }
+
+    const data = await res.json().catch(() => ({}));
+    const text =
+      typeof data?.summary === "string"
+        ? data.summary
+        : JSON.stringify(data).slice(0, 400);
+
+    return {
+      configured: true,
+      txHash: txHash || data?.txHash,
+      snippets: text
+        ? [
+            {
+              provider: "Celo Buy",
+              title: "Celo Buy External Data",
+              url: endpoint,
+              domain: new URL(endpoint).hostname,
+              content: text,
+            },
+          ]
+        : [],
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      snippets: [],
+      error: err instanceof Error ? err.message : "Celo Buy call failed",
+    };
+  }
+}
