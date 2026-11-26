@@ -213,7 +213,13 @@ export default function WorkspacePage() {
         }
         setQuotaError(null);
         setPricing(data.pricing);
-        if (data.selfState) setSelfState(data.selfState);
+        if (data.selfState) {
+          setSelfState((prev) =>
+            prev.status === "pending" && data.selfState.status !== "verified"
+              ? prev
+              : data.selfState
+          );
+        }
       } catch {
         if (!cancelled) {
           setQuotaError("Unable to fetch live quota from backend.");
