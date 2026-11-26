@@ -173,47 +173,76 @@ export function WorkspaceHeader({
 
       {/* Mobile Dropdown Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-[var(--text-secondary)]">Network</span>
+        <div className="md:hidden border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3.5 space-y-3">
+          <div className="flex items-center justify-between text-xs pb-2 border-b border-[var(--border-default)]">
+            <span className="font-medium text-[var(--text-secondary)]">
+              Network
+            </span>
             {isConnected && isWrongNetwork ? (
-              <Badge variant="contradicted">Wrong Network</Badge>
+              <Badge variant="contradicted" className="whitespace-nowrap">
+                Wrong Network
+              </Badge>
             ) : (
-              <Badge variant="agreed">Celo Mainnet (42220)</Badge>
+              <Badge variant="agreed" className="whitespace-nowrap">
+                Celo Mainnet (42220)
+              </Badge>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenSelf();
-            }}
-            className="flex w-full items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
-          >
-            <span className="flex items-center gap-2">
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Self Agent ID
-            </span>
-            <span className="text-[var(--text-secondary)]">{selfLabel}</span>
-          </button>
-          {isAltana && (
+
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Identity &amp; Auto-Pay
+            </p>
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                onOpenSession();
+                onOpenSelf();
               }}
-              className="flex w-full items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+              className="flex w-full items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-3 py-2.5 text-xs font-medium text-[var(--text-primary)]"
             >
               <span className="flex items-center gap-2">
-                <KeyRound className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                Altana Session Key
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                Self Agent ID
               </span>
-              <span className="text-[var(--text-secondary)]">
-                {sessionLabel}
-              </span>
+              <span className="text-[var(--text-secondary)]">{selfLabel}</span>
             </button>
-          )}
+            {isAltana && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenSession();
+                }}
+                className="flex w-full items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-3 py-2.5 text-xs font-medium text-[var(--text-primary)]"
+              >
+                <span className="flex items-center gap-2">
+                  <KeyRound className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  Altana Session Key
+                </span>
+                <span className="text-[var(--text-secondary)]">
+                  {sessionLabel}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-xs">
+            <Link
+              href="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              ← Back to Home
+            </Link>
+            <Link
+              href="/agent-card.json"
+              onClick={() => setMobileMenuOpen(false)}
+              className="font-mono text-[11px] text-[var(--accent-primary)] hover:underline"
+            >
+              ERC-8004 Card
+            </Link>
+          </div>
         </div>
       )}
     </header>

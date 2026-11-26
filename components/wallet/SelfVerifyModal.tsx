@@ -146,80 +146,71 @@ export function SelfVerifyModal({
           </p>
         </div>
 
-        <div className="rounded-md border border-[var(--border-default)] p-4 space-y-2.5">
+        <div className="rounded-md border border-[var(--border-default)] p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              How to Set Up Self Agent ID (3 Steps)
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              3-Step Setup
             </h3>
             <a
               href="https://docs.self.xyz/docs/self-enterprise/reference/supported-countries"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
             >
               Supported IDs
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
-          <ol className="list-decimal pl-4 space-y-1.5 text-xs text-[var(--text-secondary)]">
+          <ol className="list-decimal pl-4 space-y-1 text-xs text-[var(--text-secondary)]">
             <li>
               <span className="font-medium text-[var(--text-primary)]">
                 Install Self App:
               </span>{" "}
-              Download the Self mobile app (iOS/Android) and scan your NFC
-              passport or supported government ID once.
+              Scan your NFC passport or supported ID once in the Self mobile app.
             </li>
             <li>
               <span className="font-medium text-[var(--text-primary)]">
                 Generate QR:
               </span>{" "}
-              Click{" "}
+              Tap{" "}
               <span className="font-medium text-[var(--text-primary)]">
                 Start Self Verification
               </span>{" "}
-              below to create your unique QR code.
+              below.
             </li>
             <li>
               <span className="font-medium text-[var(--text-primary)]">
                 Scan &amp; Unlock:
               </span>{" "}
-              Scan with the Self app and approve. Once confirmed on Celo
-              Mainnet, your rate drops to{" "}
+              Approve in Self to unlock{" "}
               <span className="font-mono font-medium text-[var(--accent-primary)]">
-                $0.02 USD₮
+                $0.02+ discounts &amp; 10/day
               </span>
               .
             </li>
           </ol>
-          <p className="text-[11px] text-[var(--text-secondary)] pt-1 border-t border-[var(--border-default)]">
-            If your ID country isn&apos;t supported yet, you can still use the{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              Free Test ($0)
-            </span>{" "}
-            preset or the{" "}
-            <span className="font-mono text-[var(--text-primary)]">$0.10</span>{" "}
-            unverified tier.
-          </p>
         </div>
 
-        <div className="rounded-md border border-[var(--border-default)] p-4 space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+        <div className="rounded-md border border-[var(--border-default)] p-3 space-y-1.5">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             Subsidized Pricing Benefit
           </h3>
-          <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
-            <li className="flex items-center justify-between">
-              <span>First 3 daily verifications</span>
-              <span className="font-mono font-semibold text-[var(--accent-primary)]">
-                $0.02 USD₮
+          <ul className="space-y-1 text-xs text-[var(--text-primary)]">
+            <li className="flex items-center justify-between gap-2">
+              <span>First 3 daily (Fast / Frontier)</span>
+              <span className="font-mono font-semibold text-[var(--accent-primary)] whitespace-nowrap">
+                $0.02 / $0.06
               </span>
             </li>
-            <li className="flex items-center justify-between">
-              <span>Standard verified rate (after 3/day)</span>
-              <span className="font-mono font-medium">$0.05 USD₮</span>
+            <li className="flex items-center justify-between gap-2">
+              <span>Standard human (up to 10/day)</span>
+              <span className="font-mono font-medium whitespace-nowrap">
+                $0.05 / $0.08
+              </span>
             </li>
-            <li className="flex items-center justify-between text-[var(--text-secondary)]">
-              <span>Unverified wallet rate (max 2/day)</span>
-              <span className="font-mono">$0.10 USD₮</span>
+            <li className="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+              <span>Unverified (max 2/day)</span>
+              <span className="font-mono whitespace-nowrap">$0.10 / $0.15</span>
             </li>
           </ul>
         </div>

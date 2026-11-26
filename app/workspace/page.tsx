@@ -498,7 +498,7 @@ export default function WorkspacePage() {
                     <Cpu className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                     Model Ensemble (3 Independent Models)
                   </span>
-                  <span className="font-mono text-xs text-[var(--text-secondary)]">
+                  <span className="font-mono text-[11px] sm:text-xs text-[var(--text-secondary)] whitespace-nowrap shrink-0">
                     {presetId === "free" ? "$0.00 Test Mode" : "x402 Metered"}
                   </span>
                 </div>
@@ -610,23 +610,25 @@ export default function WorkspacePage() {
                 </div>
 
                 {/* One-click sample prompts */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-[var(--text-secondary)] mr-1">
+                <div className="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
+                  <span className="block sm:inline text-[11px] font-medium text-[var(--text-secondary)] sm:mr-1">
                     Try sample:
                   </span>
-                  {SAMPLE_INPUTS.map((sample) => (
-                    <button
-                      key={sample.label}
-                      type="button"
-                      onClick={() => {
-                        setMode(sample.mode);
-                        setInputText(sample.text);
-                      }}
-                      className="rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
+                  <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
+                    {SAMPLE_INPUTS.map((sample) => (
+                      <button
+                        key={sample.label}
+                        type="button"
+                        onClick={() => {
+                          setMode(sample.mode);
+                          setInputText(sample.text);
+                        }}
+                        className="truncate rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-2 py-1 text-center text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
+                      >
+                        {sample.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>

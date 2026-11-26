@@ -313,29 +313,32 @@ export function AltanaSessionModal({
         {/* Compact Wallet & Status Strip */}
         <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {sessionState.status === "active" && (
-                <Badge variant="agreed">
+                <Badge variant="agreed" className="whitespace-nowrap">
                   <CheckCircle2 className="h-3 w-3" />
                   Active
                 </Badge>
               )}
               {sessionState.status === "expired" && (
-                <Badge variant="contradicted">Expired</Badge>
+                <Badge variant="contradicted" className="whitespace-nowrap">
+                  Expired
+                </Badge>
               )}
               {sessionState.status === "revoked" && (
-                <Badge variant="neutral">Revoked</Badge>
+                <Badge variant="neutral" className="whitespace-nowrap">
+                  Revoked
+                </Badge>
               )}
               {(sessionState.status === "unauthorized" ||
                 sessionState.status === "error") && (
-                <Badge variant="missing">Not Authorized</Badge>
+                <Badge variant="missing" className="whitespace-nowrap">
+                  Not Authorized
+                </Badge>
               )}
-              <span className="text-xs text-[var(--text-secondary)]">
-                Zero-popup x402 payments
-              </span>
             </div>
             {altanaWalletAddress && (
-              <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+              <span className="font-mono text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
                 {altanaUsdtBalance !== null ? `${altanaUsdtBalance} USD₮` : "..."}{" "}
                 <span className="text-[var(--text-secondary)] font-normal">
                   · {altanaCeloBalance !== null ? `${altanaCeloBalance} CELO` : "..."}
