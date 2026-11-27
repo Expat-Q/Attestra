@@ -49,8 +49,25 @@ export async function queryCeloBuyService(
     let txHash: string | undefined;
 
     if (res.status === 402) {
-      const challenge = await res.json().catch(() => ({}));
-      if (!challenge?.paymentRequirements) {
+      const headerChallenge = res.headers.get("payment-required");
+      let parsedHeader: { accepts?: unknown[] } | null = null;
+      if (headerChallenge) {
+        try {
+          parsedHeader = JSON.parse(
+            Buffer.from(headerChallenge, "base64").toString("utf8")
+          );
+        } catch {
+          parsedHeader = null;
+        }
+      }
+
+      const bodyChallenge = await res.json().catch(() => ({}));
+      const requirement =
+        parsedHeader?.accepts?.[0] ||
+        bodyChallenge?.accepts?.[0] ||
+        bodyChallenge?.paymentRequirements;
+
+      if (!requirement) {
         return {
           configured: true,
           snippets: [],
@@ -63,7 +80,7 @@ export async function queryCeloBuyService(
           typeof buildX402PaymentHeader
         >[0]["publicClient"],
         signerAddress: account.address,
-        requirements: challenge.paymentRequirements,
+        requirements: requirement,
         signTypedDataAsync: (typedData) =>
           account.signTypedData(typedData as never),
       });
