@@ -9,7 +9,7 @@ export const CURATED_MODELS: ModelOption[] = [
     id: "groq/openai/gpt-oss-120b",
     label: "GPT-OSS 120B (Groq)",
     provider: "Groq",
-    tier: "free",
+    tier: "fast",
     promptPer1m: 0,
     completionPer1m: 0,
   },
@@ -17,7 +17,7 @@ export const CURATED_MODELS: ModelOption[] = [
     id: "groq/qwen/qwen3.8-27b",
     label: "Qwen 3.8 27B (Groq)",
     provider: "Groq",
-    tier: "free",
+    tier: "fast",
     promptPer1m: 0,
     completionPer1m: 0,
   },
@@ -25,7 +25,7 @@ export const CURATED_MODELS: ModelOption[] = [
     id: "groq/openai/gpt-oss-20b",
     label: "GPT-OSS 20B (Groq)",
     provider: "Groq",
-    tier: "free",
+    tier: "fast",
     promptPer1m: 0,
     completionPer1m: 0,
   },
@@ -116,11 +116,11 @@ export const MODEL_PRESETS: ModelPresetInfo[] = [
     id: "free",
     name: "Free Test Ensemble",
     description:
-      "Three ultra-fast Groq free-tier models for sub-10s end-to-end verification testing.",
+      "Three OpenRouter :free models for $0.00 end-to-end verification testing.",
     models: [
-      "groq/openai/gpt-oss-120b",
-      "groq/qwen/qwen3.8-27b",
-      "groq/openai/gpt-oss-20b",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "baidu/ernie-5.5-flash-preview:free",
     ],
     baseVerifiedUsdt: 0,
     baseUnverifiedUsdt: 0,
@@ -129,11 +129,11 @@ export const MODEL_PRESETS: ModelPresetInfo[] = [
     id: "fast",
     name: "Balanced Fast Ensemble",
     description:
-      "GPT-4o Mini, Gemini 2.5 Flash, and DeepSeek Chat for sub-cent API cost.",
+      "GPT-OSS 120B, Qwen 3.8 27B, and GPT-OSS 20B on Groq for sub-10s audits.",
     models: [
-      "openai/gpt-4o-mini",
-      "google/gemini-2.5-flash",
-      "deepseek/deepseek-chat",
+      "groq/openai/gpt-oss-120b",
+      "groq/qwen/qwen3.8-27b",
+      "groq/openai/gpt-oss-20b",
     ],
     baseVerifiedUsdt: 0.02,
     baseUnverifiedUsdt: 0.1,
@@ -191,9 +191,7 @@ export function estimateModelsApiCostUsdt(models: string[]): number {
     total +=
       (known.promptPer1m * 1500 + known.completionPer1m * 1200) / 1_000_000;
   }
-  const allFree =
-    models.length > 0 &&
-    models.every((m) => m.endsWith(":free") || m.startsWith("groq/"));
+  const allFree = models.length > 0 && models.every((m) => m.endsWith(":free"));
   if (!allFree) {
     // Stage 2 + 3 + 4 arbiter (gemini-2.5-flash ~5k in / 1.5k out)
     total += (0.3 * 5000 + 2.5 * 1500) / 1_000_000;
@@ -209,8 +207,7 @@ export function computeVerificationPrice(params: {
 }): { priceUsdt: number; isAllFree: boolean } {
   const { models, selfVerified, subsidizedRemaining } = params;
   const isAllFree =
-    models.length > 0 &&
-    models.every((m) => m.endsWith(":free") || m.startsWith("groq/"));
+    models.length > 0 && models.every((m) => m.endsWith(":free"));
 
   if (isAllFree) {
     const testPrice = Number(process.env.FREE_PRESET_TEST_PRICE_USDT || 0);

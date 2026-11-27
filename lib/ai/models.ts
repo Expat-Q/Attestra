@@ -55,6 +55,11 @@ export async function callOpenRouter(
     isGroq || modelId.endsWith(":free") || modelId === "openrouter/free";
   const effectiveTimeout = timeoutMs ?? (isGroq ? 25_000 : isFree ? 35_000 : 25_000);
 
+  const isGroqQwen = resolvedModel === "qwen/qwen3.8-27b";
+  const effectiveMaxTokens = isGroqQwen
+    ? Math.min(maxTokens ?? 800, 800)
+    : maxTokens;
+
   const sendRequest = async (targetModel: string, useJsonMode: boolean) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), effectiveTimeout);
@@ -62,7 +67,7 @@ export async function callOpenRouter(
       const payload: Record<string, unknown> = {
         model: targetModel,
         temperature: 0.2,
-        ...(maxTokens ? { max_tokens: maxTokens } : {}),
+        ...(effectiveMaxTokens ? { max_tokens: effectiveMaxTokens } : {}),
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -118,6 +123,11 @@ export async function callOpenRouter(
 
   if (!attempt.ok && initialUseJson && attempt.status === 400) {
     attempt = await sendRequest(resolvedModel, false);
+  }
+
+  if (!attempt.ok && isGroq && attempt.status === 429 && resolvedModel !== "openai/gpt-oss-120b") {
+    const retry = await sendRequest("openai/gpt-oss-120b", false);
+    if (retry.ok) return retry.content;
   }
 
   // Automatic fallback for upstream 429/502/503 on :free models
