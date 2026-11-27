@@ -34,13 +34,26 @@ export async function callOpenRouter(
   timeoutMs?: number,
   maxTokens?: number
 ): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const isGroq = modelId.startsWith("groq/");
+  const apiKey = isGroq
+    ? process.env.GROQ_API_KEY
+    : process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is not configured.");
+    throw new Error(
+      isGroq
+        ? "GROQ_API_KEY is not configured."
+        : "OPENROUTER_API_KEY is not configured."
+    );
   }
 
-  const isFree = modelId.endsWith(":free") || modelId === "openrouter/free";
-  const effectiveTimeout = timeoutMs ?? (isFree ? 35_000 : 25_000);
+  const endpoint = isGroq
+    ? "https://api.groq.com/openai/v1/chat/completions"
+    : "https://openrouter.ai/api/v1/chat/completions";
+  const resolvedModel = isGroq ? modelId.slice("groq/".length) : modelId;
+
+  const isFree =
+    isGroq || modelId.endsWith(":free") || modelId === "openrouter/free";
+  const effectiveTimeout = timeoutMs ?? (isGroq ? 25_000 : isFree ? 35_000 : 25_000);
 
   const sendRequest = async (targetModel: string, useJsonMode: boolean) => {
     const controller = new AbortController();
@@ -59,13 +72,17 @@ export async function callOpenRouter(
         payload.response_format = { type: "json_object" };
       }
 
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://attestra.celo.app",
-          "X-Title": "Attestra",
+          ...(!isGroq
+            ? {
+                "HTTP-Referer": "https://attestra.celo.app",
+                "X-Title": "Attestra",
+              }
+            : {}),
         },
         signal: controller.signal,
         body: JSON.stringify(payload),
@@ -96,16 +113,17 @@ export async function callOpenRouter(
   };
 
   // Many :free providers reject response_format: json_object; skip it for :free
-  const initialUseJson = !isFree;
-  let attempt = await sendRequest(modelId, initialUseJson);
+  const initialUseJson = isGroq || !isFree;
+  let attempt = await sendRequest(resolvedModel, initialUseJson);
 
   if (!attempt.ok && initialUseJson && attempt.status === 400) {
-    attempt = await sendRequest(modelId, false);
+    attempt = await sendRequest(resolvedModel, false);
   }
 
   // Automatic fallback for upstream 429/502/503 on :free models
   if (
     !attempt.ok &&
+    !isGroq &&
     isFree &&
     (attempt.status === 429 || attempt.status === 502 || attempt.status === 503)
   ) {

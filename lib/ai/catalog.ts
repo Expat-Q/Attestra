@@ -6,6 +6,30 @@ import type {
 
 export const CURATED_MODELS: ModelOption[] = [
   {
+    id: "groq/openai/gpt-oss-120b",
+    label: "GPT-OSS 120B (Groq)",
+    provider: "Groq",
+    tier: "free",
+    promptPer1m: 0,
+    completionPer1m: 0,
+  },
+  {
+    id: "groq/qwen/qwen3.8-27b",
+    label: "Qwen 3.8 27B (Groq)",
+    provider: "Groq",
+    tier: "free",
+    promptPer1m: 0,
+    completionPer1m: 0,
+  },
+  {
+    id: "groq/openai/gpt-oss-20b",
+    label: "GPT-OSS 20B (Groq)",
+    provider: "Groq",
+    tier: "free",
+    promptPer1m: 0,
+    completionPer1m: 0,
+  },
+  {
     id: "google/gemma-4-31b-it:free",
     label: "Gemma 4 31B (Free)",
     provider: "Google",
@@ -92,11 +116,11 @@ export const MODEL_PRESETS: ModelPresetInfo[] = [
     id: "free",
     name: "Free Test Ensemble",
     description:
-      "Three fast OpenRouter :free models for $0.00 end-to-end verification testing.",
+      "Three ultra-fast Groq free-tier models for sub-10s end-to-end verification testing.",
     models: [
-      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      "nvidia/nemotron-3.5-lightning:free",
-      "baidu/ernie-5.5-flash-preview:free",
+      "groq/openai/gpt-oss-120b",
+      "groq/qwen/qwen3.8-27b",
+      "groq/openai/gpt-oss-20b",
     ],
     baseVerifiedUsdt: 0,
     baseUnverifiedUsdt: 0,
@@ -167,7 +191,9 @@ export function estimateModelsApiCostUsdt(models: string[]): number {
     total +=
       (known.promptPer1m * 1500 + known.completionPer1m * 1200) / 1_000_000;
   }
-  const allFree = models.length > 0 && models.every((m) => m.endsWith(":free"));
+  const allFree =
+    models.length > 0 &&
+    models.every((m) => m.endsWith(":free") || m.startsWith("groq/"));
   if (!allFree) {
     // Stage 2 + 3 + 4 arbiter (gemini-2.5-flash ~5k in / 1.5k out)
     total += (0.3 * 5000 + 2.5 * 1500) / 1_000_000;
@@ -183,7 +209,8 @@ export function computeVerificationPrice(params: {
 }): { priceUsdt: number; isAllFree: boolean } {
   const { models, selfVerified, subsidizedRemaining } = params;
   const isAllFree =
-    models.length > 0 && models.every((m) => m.endsWith(":free"));
+    models.length > 0 &&
+    models.every((m) => m.endsWith(":free") || m.startsWith("groq/"));
 
   if (isAllFree) {
     const testPrice = Number(process.env.FREE_PRESET_TEST_PRICE_USDT || 0);

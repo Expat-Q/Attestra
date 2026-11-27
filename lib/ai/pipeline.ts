@@ -41,9 +41,13 @@ export async function runVerificationPipeline(
   emit: (event: VerificationSSEEvent) => void
 ): Promise<VerificationReport> {
   const models = input.selectedModels.slice(0, 3);
-  const allFree = models.every((m) => m.endsWith(":free"));
+  const allFree = models.every(
+    (m) => m.endsWith(":free") || m.startsWith("groq/")
+  );
   const arbiterModel = allFree
-    ? "baidu/ernie-5.5-flash-preview:free"
+    ? process.env.GROQ_API_KEY
+      ? "groq/qwen/qwen3.8-27b"
+      : "baidu/ernie-5.5-flash-preview:free"
     : "google/gemini-2.5-flash";
 
   const collections = await getCollections().catch(() => null);
