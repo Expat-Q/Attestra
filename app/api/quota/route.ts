@@ -101,12 +101,16 @@ export async function GET(req: NextRequest) {
     subsidizedRemaining,
   });
 
+  const staleInUseCutoff = new Date(Date.now() - 3 * 60 * 1000).toISOString();
   const availableCredit =
     priceUsdt > 0
       ? await collections.paymentCredits.findOne({
           walletAddress: normalized,
-          status: "available",
           amountUsdt: { $gte: priceUsdt },
+          $or: [
+            { status: "available" },
+            { status: "in_use", updatedAt: { $lt: staleInUseCutoff } },
+          ],
         })
       : null;
 

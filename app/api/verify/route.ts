@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 export const dynamic = "force-dynamic";
 import { getCollections } from "@/lib/db/mongodb";
 import { runVerificationPipeline } from "@/lib/ai/pipeline";
@@ -219,11 +219,15 @@ export async function POST(req: NextRequest) {
   let claimedCreditTxHash: string | undefined;
 
   if (priceUsdt > 0) {
+    const staleInUseCutoff = new Date(Date.now() - 3 * 60 * 1000).toISOString();
     const claimedCredit = await collections.paymentCredits.findOneAndUpdate(
       {
         walletAddress: walletAddress.toLowerCase(),
-        status: "available",
         amountUsdt: { $gte: priceUsdt },
+        $or: [
+          { status: "available" },
+          { status: "in_use", updatedAt: { $lt: staleInUseCutoff } },
+        ],
       },
       {
         $set: {
@@ -285,6 +289,27 @@ export async function POST(req: NextRequest) {
         );
       }
       x402TxHash = settlement.txHash;
+      // Record credit upfront as "in_use" so even a hard serverless timeout preserves it
+      if (x402TxHash) {
+        const nowIso = new Date().toISOString();
+        await collections.paymentCredits
+          .updateOne(
+            { txHash: x402TxHash },
+            {
+              $setOnInsert: {
+                walletAddress: walletAddress.toLowerCase(),
+                txHash: x402TxHash,
+                amountUsdt: priceUsdt,
+                status: "in_use",
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              },
+            },
+            { upsert: true }
+          )
+          .catch(() => null);
+        claimedCreditTxHash = x402TxHash;
+      }
     }
   }
 

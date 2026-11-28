@@ -333,7 +333,11 @@ Return ONLY compact valid JSON (no markdown outside JSON) where "models" uses ex
             status: "completed",
             claimsChecked: claimsToVerify.length,
           },
-          "Celo Buy": { status: "completed", claimsChecked: claimsToVerify.length },
+          "Celo Buy": {
+            status: celoBuyTxHash ? "completed" : "failed",
+            claimsChecked: celoBuyTxHash ? claimsToVerify.length : undefined,
+            ...(celoBuyTxHash ? {} : { error: "Celo Buy not configured on prior run" }),
+          },
         },
       },
     });
@@ -439,25 +443,62 @@ Return ONLY valid JSON:
   "confidenceSummary": "short label e.g. 'High Agreement · Partially Grounded'"
 }`;
 
-  const rawSynthesis = await callOpenRouter(
+  const synthesisPromptBody = `MODE: ${input.mode}\nMODELS: ${models.join(
+    ", "
+  )}\nQUERY:\n${input.queryText}\n\nALIGNED STEPS:\n${JSON.stringify(
+    alignment.steps.map(({ stepNumber, claim, outcome, notes }) => ({
+      stepNumber,
+      claim,
+      outcome,
+      notes,
+    }))
+  )}\n\nCITATION AUDIT:\n${JSON.stringify(citationAudits)}`;
+
+  let rawSynthesis = await callOpenRouter(
     arbiterModel,
     synthesisSystemPrompt,
-    `MODE: ${input.mode}\nMODELS: ${models.join(", ")}\nQUERY:\n${
-      input.queryText
-    }\n\nALIGNED STEPS:\n${JSON.stringify(
-      alignment.steps.map(({ stepNumber, claim, outcome, notes }) => ({
-        stepNumber,
-        claim,
-        outcome,
-        notes,
-      }))
-    )}\n\nCITATION AUDIT:\n${JSON.stringify(citationAudits)}`,
-    allFree ? 75_000 : 35_000
+    synthesisPromptBody,
+    allFree ? 60_000 : 35_000
   );
 
-  const synthesis = SynthesisResponseSchema.parse(
-    extractJsonObject(rawSynthesis)
-  );
+  let synthesis;
+  try {
+    synthesis = SynthesisResponseSchema.parse(extractJsonObject(rawSynthesis));
+  } catch {
+    const fallbackArbiter = allFree
+      ? "nvidia/nemotron-3.5-lightning:free"
+      : arbiterModel;
+    try {
+      rawSynthesis = await callOpenRouter(
+        fallbackArbiter,
+        synthesisSystemPrompt,
+        synthesisPromptBody,
+        allFree ? 45_000 : 30_000
+      );
+      synthesis = SynthesisResponseSchema.parse(
+        extractJsonObject(rawSynthesis)
+      );
+    } catch {
+      const cleanText = rawSynthesis.replace(/```(?:json)?/gi, "").trim();
+      synthesis = {
+        title: input.queryText.replace(/\s+/g, " ").trim().slice(0, 64),
+        finalAnswer:
+          cleanText ||
+          "Synthesis completed across aligned model reasoning steps.",
+        keyCorrections: [],
+        missingReasoning: alignment.steps
+          .filter((s) => s.outcome === "missing_in_some")
+          .map((s) => s.notes || s.claim),
+        contradictionsIdentified: alignment.steps
+          .filter((s) => s.outcome === "contradictory")
+          .map((s) => s.notes || s.claim),
+        limitations: [],
+        confidenceSummary: `${Math.round(
+          (agreedCount / Math.max(1, alignment.steps.length)) * 100
+        )}% Model Agreement`,
+      };
+    }
+  }
 
   emit({
     type: "stage_update",

@@ -353,6 +353,8 @@ export default function WorkspacePage() {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      let sawTerminalEvent = false;
+
       const processChunk = (chunk: string) => {
         const line = chunk.split("\n").find((l) => l.startsWith("data:"));
         if (!line) return;
@@ -383,8 +385,10 @@ export default function WorkspacePage() {
             },
           }));
         } else if (event.type === "error") {
+          sawTerminalEvent = true;
           setStreamError(event.payload.message);
         } else if (event.type === "complete") {
+          sawTerminalEvent = true;
           completedRedirect = true;
           router.push(`/report/${event.payload.reportId}`);
         }
@@ -406,6 +410,11 @@ export default function WorkspacePage() {
         }
       }
       if (completedRedirect) return;
+      if (!sawTerminalEvent) {
+        setStreamError(
+          "Verification stream timed out before Stage 4 finished. Completed stages were saved and any settled payment is preserved as a retry credit—click Retry Verification to resume."
+        );
+      }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setStreamError(
