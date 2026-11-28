@@ -262,6 +262,7 @@ export default function WorkspacePage() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    let completedRedirect = false;
 
     try {
       const payloadBody = JSON.stringify({
@@ -352,50 +353,59 @@ export default function WorkspacePage() {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      const processChunk = (chunk: string) => {
+        const line = chunk.split("\n").find((l) => l.startsWith("data:"));
+        if (!line) return;
+        const jsonStr = line.replace(/^data:\s*/, "").trim();
+        if (!jsonStr) return;
+
+        const event = JSON.parse(jsonStr) as VerificationSSEEvent;
+        if (event.type === "payment_settled") {
+          setX402StatusMessage(
+            `x402 payment settled (${formatUsdt(event.payload.amountUsdt)})`
+          );
+        } else if (event.type === "stage_update") {
+          setProgress((prev) => ({
+            ...prev,
+            ...event.payload,
+            models: { ...prev.models, ...(event.payload.models || {}) },
+            grounding: {
+              ...prev.grounding,
+              ...(event.payload.grounding || {}),
+            },
+            alignment: {
+              ...prev.alignment,
+              ...(event.payload.alignment || {}),
+            },
+            synthesis: {
+              ...prev.synthesis,
+              ...(event.payload.synthesis || {}),
+            },
+          }));
+        } else if (event.type === "error") {
+          setStreamError(event.payload.message);
+        } else if (event.type === "complete") {
+          completedRedirect = true;
+          router.push(`/report/${event.payload.reportId}`);
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          if (buffer.trim()) processChunk(buffer);
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
 
         const chunks = buffer.split("\n\n");
         buffer = chunks.pop() || "";
 
         for (const chunk of chunks) {
-          const line = chunk.split("\n").find((l) => l.startsWith("data:"));
-          if (!line) continue;
-          const jsonStr = line.replace(/^data:\s*/, "").trim();
-          if (!jsonStr) continue;
-
-          const event = JSON.parse(jsonStr) as VerificationSSEEvent;
-          if (event.type === "payment_settled") {
-            setX402StatusMessage(
-              `x402 payment settled (${formatUsdt(event.payload.amountUsdt)})`
-            );
-          } else if (event.type === "stage_update") {
-            setProgress((prev) => ({
-              ...prev,
-              ...event.payload,
-              models: { ...prev.models, ...(event.payload.models || {}) },
-              grounding: {
-                ...prev.grounding,
-                ...(event.payload.grounding || {}),
-              },
-              alignment: {
-                ...prev.alignment,
-                ...(event.payload.alignment || {}),
-              },
-              synthesis: {
-                ...prev.synthesis,
-                ...(event.payload.synthesis || {}),
-              },
-            }));
-          } else if (event.type === "error") {
-            setStreamError(event.payload.message);
-          } else if (event.type === "complete") {
-            router.push(`/report/${event.payload.reportId}`);
-          }
+          processChunk(chunk);
         }
       }
+      if (completedRedirect) return;
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setStreamError(
@@ -405,7 +415,9 @@ export default function WorkspacePage() {
         );
       }
     } finally {
-      setIsVerifying(false);
+      if (!completedRedirect) {
+        setIsVerifying(false);
+      }
     }
   };
 

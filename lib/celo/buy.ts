@@ -90,11 +90,25 @@ export async function queryCeloBuyService(
         headers: {
           "Content-Type": "application/json",
           "X-PAYMENT": xPayment,
+          "PAYMENT-SIGNATURE": xPayment,
         },
         body,
       });
 
-      txHash = res.headers.get("x-payment-tx") || undefined;
+      const paymentResp = res.headers.get("payment-response");
+      if (paymentResp) {
+        try {
+          const decoded = JSON.parse(
+            Buffer.from(paymentResp, "base64").toString("utf8")
+          );
+          txHash = decoded?.transaction || decoded?.txHash || undefined;
+        } catch {
+          // ignore malformed payment-response header
+        }
+      }
+      if (!txHash) {
+        txHash = res.headers.get("x-payment-tx") || undefined;
+      }
     }
 
     if (!res.ok) {
@@ -106,6 +120,52 @@ export async function queryCeloBuyService(
     }
 
     const data = await res.json().catch(() => ({}));
+    const items = Array.isArray(data?.posts)
+      ? data.posts
+      : Array.isArray(data?.results)
+      ? data.results
+      : Array.isArray(data?.data)
+      ? data.data
+      : null;
+
+    if (items && items.length > 0) {
+      const snippets: ExternalSnippet[] = items
+        .slice(0, 3)
+        .map(
+          (item: {
+            title?: string;
+            url?: string;
+            permalink?: string;
+            selftext?: string;
+            text?: string;
+            content?: string;
+          }) => ({
+            provider: "Celo Buy" as const,
+            title: item.title || "Celo Buy External Data",
+            url:
+              item.url ||
+              (item.permalink
+                ? `https://reddit.com${item.permalink}`
+                : endpoint),
+            domain: new URL(endpoint).hostname,
+            content: (
+              item.selftext ||
+              item.text ||
+              item.content ||
+              item.title ||
+              ""
+            ).slice(0, 400),
+          })
+        )
+        .filter((s: ExternalSnippet) => Boolean(s.content));
+
+      return {
+        configured: true,
+        txHash: txHash || data?.txHash,
+        snippets,
+      };
+    }
+
     const text =
       typeof data?.summary === "string"
         ? data.summary
