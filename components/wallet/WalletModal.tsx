@@ -18,6 +18,7 @@ import {
   Copy,
   KeyRound,
   LogOut,
+  RefreshCw,
   Wallet,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -51,6 +52,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   const [altanaBusy, setAltanaBusy] = useState(false);
   const [altanaError, setAltanaError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const isAltanaActive = Boolean(altanaAddress);
   const activeAddress = altanaAddress || wagmiAddress;
@@ -58,26 +60,41 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   const isWrongNetwork =
     !isAltanaActive && isWagmiConnected && chainId !== CELO_MAINNET_CHAIN_ID;
 
-  const { data: usdtRawBalance, isLoading: isLoadingBalance } = useReadContract(
-    {
-      address: CELO_USDT_ADDRESS,
-      abi: ERC20_BALANCE_ABI,
-      functionName: "balanceOf",
-      args: activeAddress ? [activeAddress] : undefined,
-      chainId: CELO_MAINNET_CHAIN_ID,
-      query: {
-        enabled: Boolean(activeAddress),
-      },
-    }
-  );
+  const {
+    data: usdtRawBalance,
+    isLoading: isLoadingBalance,
+    refetch: refetchUsdt,
+  } = useReadContract({
+    address: CELO_USDT_ADDRESS,
+    abi: ERC20_BALANCE_ABI,
+    functionName: "balanceOf",
+    args: activeAddress ? [activeAddress] : undefined,
+    chainId: CELO_MAINNET_CHAIN_ID,
+    query: {
+      enabled: Boolean(activeAddress),
+    },
+  });
 
-  const { data: celoRawBalance, isLoading: isLoadingCelo } = useBalance({
+  const {
+    data: celoRawBalance,
+    isLoading: isLoadingCelo,
+    refetch: refetchCelo,
+  } = useBalance({
     address: activeAddress ?? undefined,
     chainId: CELO_MAINNET_CHAIN_ID,
     query: {
       enabled: Boolean(activeAddress),
     },
   });
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([refetchUsdt(), refetchCelo()]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const formattedUsdt =
     usdtRawBalance !== undefined
@@ -284,13 +301,27 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
               <span className="text-xs font-medium text-[var(--text-secondary)]">
                 USD₮ Balance
               </span>
-              <span className="font-mono text-sm font-medium">
-                {isLoadingBalance
-                  ? "Loading..."
-                  : formattedUsdt !== null
-                  ? `${formattedUsdt} USD₮`
-                  : "Unavailable"}
-              </span>
+              <div className="inline-flex items-center gap-1.5">
+                <span className="font-mono text-sm font-medium">
+                  {isLoadingBalance
+                    ? "Loading..."
+                    : formattedUsdt !== null
+                    ? `${formattedUsdt} USD₮`
+                    : "Unavailable"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  title="Refresh balances"
+                  aria-label="Refresh balances"
+                  className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                  />
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-2">

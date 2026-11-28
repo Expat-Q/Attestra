@@ -13,8 +13,9 @@ import {
   type Wallet,
   type X402Requirement,
 } from "@altananetwork/sdk";
+import { encodeFunctionData, parseEther } from "viem";
 import { generatePrivateKey } from "viem/accounts";
-import { CELO_USDT_ADDRESS } from "@/lib/celo/wagmi";
+import { CELO_USDT_ADDRESS, ERC20_BALANCE_ABI } from "@/lib/celo/wagmi";
 
 const STORAGE_KEY_WALLET = "verischolar-altana-wallet";
 const STORAGE_KEY_CREDENTIAL = "verischolar-altana-credential";
@@ -239,7 +240,6 @@ export async function grantVeriScholarSessionKey(params: {
     wallet: params.wallet,
     signer: params.adminSigner,
     sessionSigner,
-    feeToken: CELO_USDT_ADDRESS,
     x402Tokens: [CELO_USDT_ADDRESS],
     permissions: {
       calls: allowedTargets,
@@ -281,10 +281,44 @@ export async function revokeVeriScholarSessionKey(params: {
     wallet: params.wallet,
     signer: params.adminSigner,
     session,
-    feeToken: CELO_USDT_ADDRESS,
   });
 
   clearStoredAltanaSession();
+  return { txHash: result.transactionHash };
+}
+
+export async function withdrawFromAltanaWallet(params: {
+  wallet: Wallet;
+  adminSigner: PasskeySigner;
+  to: `0x${string}`;
+  asset: "USDT" | "CELO";
+  amount: number;
+}): Promise<{ txHash?: string }> {
+  const client = getAltanaClient();
+  const calls =
+    params.asset === "USDT"
+      ? [
+          {
+            to: CELO_USDT_ADDRESS,
+            data: encodeFunctionData({
+              abi: ERC20_BALANCE_ABI,
+              functionName: "transfer",
+              args: [params.to, BigInt(Math.round(params.amount * 1_000_000))],
+            }),
+          },
+        ]
+      : [
+          {
+            to: params.to,
+            value: parseEther(String(params.amount)),
+          },
+        ];
+
+  const result = await client.execute({
+    wallet: params.wallet,
+    signer: params.adminSigner,
+    calls,
+  });
   return { txHash: result.transactionHash };
 }
 

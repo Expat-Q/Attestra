@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Copy,
   KeyRound,
+  RefreshCw,
   ShieldOff,
   Wallet,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import {
   loadStoredAltanaState,
   recoverExistingPasskeyWallet,
   revokeVeriScholarSessionKey,
+  withdrawFromAltanaWallet,
 } from "@/lib/celo/altanaClient";
 import { CELOSCAN_TX_URL, truncateAddress } from "@/lib/utils";
 
@@ -72,7 +74,16 @@ export function AltanaSessionModal({
   );
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [copiedAltana, setCopiedAltana] = useState(false);
-  const [activeTab, setActiveTab] = useState<"session" | "deposit">("session");
+  const [isRefreshingBalance, setIsRefreshingBalance] = useState(false);
+  const [activeTab, setActiveTab] = useState<"session" | "deposit" | "withdraw">(
+    "session"
+  );
+  const [withdrawAsset, setWithdrawAsset] = useState<"USDT" | "CELO">("USDT");
+  const [withdrawTo, setWithdrawTo] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [withdrawTxHash, setWithdrawTxHash] = useState<string | null>(null);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
 
   const { address: wagmiAddress, isConnected: isWagmiConnected } = useAccount();
   const wagmiChainId = useChainId();
@@ -183,6 +194,50 @@ export function AltanaSessionModal({
       data: toDataSuffix(CELO_ATTRIBUTION_TAG) as `0x${string}`,
       chainId: CELO_MAINNET_CHAIN_ID,
     });
+  };
+
+  const handleRefreshBalances = async () => {
+    setIsRefreshingBalance(true);
+    try {
+      await Promise.all([refetchAltanaBalance(), refetchAltanaCelo()]);
+    } finally {
+      setIsRefreshingBalance(false);
+    }
+  };
+
+  const handleWithdraw = async () => {
+    const trimmedTo = withdrawTo.trim();
+    const parsedAmt = Number.parseFloat(withdrawAmount);
+    if (!/^0x[a-fA-F0-9]{40}$/.test(trimmedTo)) {
+      setWithdrawError("Enter a valid Celo 0x... recipient address.");
+      return;
+    }
+    if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
+      setWithdrawError("Enter a valid amount greater than 0.");
+      return;
+    }
+    setIsWithdrawing(true);
+    setWithdrawError(null);
+    setWithdrawTxHash(null);
+    try {
+      const { wallet, signer } = await getStoredOrCreatePasskeyWallet();
+      const res = await withdrawFromAltanaWallet({
+        wallet,
+        adminSigner: signer,
+        to: trimmedTo as `0x${string}`,
+        asset: withdrawAsset,
+        amount: parsedAmt,
+      });
+      setWithdrawTxHash(res.txHash || null);
+      setWithdrawAmount("");
+      await Promise.all([refetchAltanaBalance(), refetchAltanaCelo()]);
+    } catch (err) {
+      setWithdrawError(
+        err instanceof Error ? err.message : "Withdrawal failed."
+      );
+    } finally {
+      setIsWithdrawing(false);
+    }
   };
 
   const handleCopyAltana = async () => {
@@ -338,12 +393,26 @@ export function AltanaSessionModal({
               )}
             </div>
             {altanaWalletAddress && (
-              <span className="font-mono text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                {altanaUsdtBalance !== null ? `${altanaUsdtBalance} USD₮` : "..."}{" "}
-                <span className="text-[var(--text-secondary)] font-normal">
-                  · {altanaCeloBalance !== null ? `${altanaCeloBalance} CELO` : "..."}
+              <div className="inline-flex items-center gap-1.5">
+                <span className="font-mono text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                  {altanaUsdtBalance !== null ? `${altanaUsdtBalance} USD₮` : "..."}{" "}
+                  <span className="text-[var(--text-secondary)] font-normal">
+                    · {altanaCeloBalance !== null ? `${altanaCeloBalance} CELO` : "..."}
+                  </span>
                 </span>
-              </span>
+                <button
+                  type="button"
+                  onClick={handleRefreshBalances}
+                  disabled={isRefreshingBalance}
+                  title="Refresh wallet balances"
+                  aria-label="Refresh wallet balances"
+                  className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isRefreshingBalance ? "animate-spin" : ""}`}
+                  />
+                </button>
+              </div>
             )}
           </div>
 
@@ -367,12 +436,12 @@ export function AltanaSessionModal({
           )}
         </div>
 
-        {/* Clean 2-Tab Switcher */}
-        <div className="grid grid-cols-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] p-0.5 text-xs font-medium">
+        {/* Clean 3-Tab Switcher */}
+        <div className="grid grid-cols-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] p-0.5 text-xs font-medium">
           <button
             type="button"
             onClick={() => setActiveTab("session")}
-            className={`rounded px-3 py-1.5 transition-colors cursor-pointer ${
+            className={`rounded px-2 py-1.5 transition-colors cursor-pointer ${
               activeTab === "session"
                 ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -383,13 +452,13 @@ export function AltanaSessionModal({
           <button
             type="button"
             onClick={() => setActiveTab("deposit")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded px-3 py-1.5 transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded px-2 py-1.5 transition-colors cursor-pointer ${
               activeTab === "deposit"
                 ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
           >
-            <span>Deposit Funds</span>
+            <span>Deposit</span>
             {altanaWalletAddress &&
               (altanaUsdtBalance === "0.00" || needsCeloActivation) && (
               <span
@@ -397,6 +466,17 @@ export function AltanaSessionModal({
                 title="Funding needed before first activation"
               />
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("withdraw")}
+            className={`rounded px-2 py-1.5 transition-colors cursor-pointer ${
+              activeTab === "withdraw"
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            Withdraw
           </button>
         </div>
 
@@ -519,7 +599,7 @@ export function AltanaSessionModal({
               </p>
             )}
           </div>
-        ) : (
+        ) : activeTab === "deposit" ? (
           <div className="rounded-md border border-[var(--border-default)] p-3.5 space-y-3">
             {!altanaWalletAddress ? (
               <p className="text-xs text-[var(--text-secondary)]">
@@ -653,6 +733,117 @@ export function AltanaSessionModal({
                     </p>
                   )}
                 </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-md border border-[var(--border-default)] p-3.5 space-y-3">
+            {!altanaWalletAddress ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Create or connect your Altana passkey wallet first to withdraw
+                funds.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Withdraw from Altana Wallet
+                  </span>
+                  <div className="inline-flex rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] p-0.5 text-[11px]">
+                    {(["USDT", "CELO"] as const).map((asset) => (
+                      <button
+                        key={asset}
+                        type="button"
+                        onClick={() => setWithdrawAsset(asset)}
+                        className={`rounded px-2 py-0.5 font-mono cursor-pointer ${
+                          withdrawAsset === asset
+                            ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold"
+                            : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {asset === "USDT" ? "USD₮" : "CELO"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label
+                      htmlFor="altana-withdraw-to"
+                      className="text-[var(--text-secondary)]"
+                    >
+                      Recipient Address (Celo)
+                    </label>
+                    {isWagmiConnected && wagmiAddress && (
+                      <button
+                        type="button"
+                        onClick={() => setWithdrawTo(wagmiAddress)}
+                        className="text-[var(--accent-primary)] hover:underline cursor-pointer"
+                      >
+                        Use {truncateAddress(wagmiAddress, 4)}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="altana-withdraw-to"
+                    type="text"
+                    placeholder="0x..."
+                    value={withdrawTo}
+                    onChange={(e) => setWithdrawTo(e.target.value)}
+                    className="w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <label htmlFor="altana-withdraw-amt">Amount</label>
+                    <span className="font-mono">
+                      Available:{" "}
+                      {withdrawAsset === "USDT"
+                        ? `${altanaUsdtBalance ?? "0.00"} USD₮`
+                        : `${altanaCeloBalance ?? "0.00"} CELO`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="altana-withdraw-amt"
+                      type="number"
+                      min={0}
+                      step="any"
+                      placeholder={withdrawAsset === "USDT" ? "1.00" : "0.50"}
+                      value={withdrawAmount}
+                      onChange={(e) => setWithdrawAmount(e.target.value)}
+                      className="w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-main)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={isWithdrawing}
+                      onClick={handleWithdraw}
+                    >
+                      {isWithdrawing ? "Sending..." : "Withdraw"}
+                    </Button>
+                  </div>
+                </div>
+
+                {withdrawTxHash && (
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Withdrawn:{" "}
+                    <a
+                      href={CELOSCAN_TX_URL(withdrawTxHash)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[var(--accent-primary)] hover:underline"
+                    >
+                      {truncateAddress(withdrawTxHash, 6)}
+                    </a>
+                  </p>
+                )}
+                {withdrawError && (
+                  <p className="text-xs text-[var(--status-contradicted-text)]">
+                    {withdrawError}
+                  </p>
+                )}
               </>
             )}
           </div>
