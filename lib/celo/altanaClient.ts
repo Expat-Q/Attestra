@@ -18,6 +18,7 @@ import { CELO_USDT_ADDRESS } from "@/lib/celo/wagmi";
 
 const STORAGE_KEY_WALLET = "verischolar-altana-wallet";
 const STORAGE_KEY_CREDENTIAL = "verischolar-altana-credential";
+const STORAGE_KEY_VAULT = "verischolar-altana-vault";
 const STORAGE_KEY_SESSION = "verischolar-altana-session";
 const STORAGE_KEY_SESSION_PK = "verischolar-altana-session-pk";
 const STORAGE_KEY_SESSION_CAP = "verischolar-altana-session-cap";
@@ -70,9 +71,39 @@ export function saveStoredAltanaWallet(
     localStorage.setItem(STORAGE_KEY_WALLET, walletAddress);
     if (credential) {
       localStorage.setItem(STORAGE_KEY_CREDENTIAL, JSON.stringify(credential));
+      // Persist in device vault (survives Sign Out so counterfactual wallets can sign back in)
+      const rawVault = localStorage.getItem(STORAGE_KEY_VAULT);
+      const vault = rawVault
+        ? (JSON.parse(rawVault) as Record<string, PasskeyCredential>)
+        : {};
+      vault[walletAddress.toLowerCase()] = credential;
+      localStorage.setItem(STORAGE_KEY_VAULT, JSON.stringify(vault));
+      fetch("/api/auth/altana", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_wallet",
+          walletAddress,
+          credential,
+        }),
+      }).catch(() => null);
     }
   } catch {
     // ignore storage errors
+  }
+}
+
+function loadCredentialFromVault(
+  walletAddress: string
+): PasskeyCredential | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const rawVault = localStorage.getItem(STORAGE_KEY_VAULT);
+    if (!rawVault) return undefined;
+    const vault = JSON.parse(rawVault) as Record<string, PasskeyCredential>;
+    return vault[walletAddress.toLowerCase()];
+  } catch {
+    return undefined;
   }
 }
 
@@ -129,9 +160,37 @@ export async function recoverExistingPasskeyWallet(): Promise<{
   signer: PasskeySigner;
 }> {
   const client = getAltanaClient();
-  const wallet = await client.recoverFromPasskey({});
-  saveStoredAltanaWallet(wallet.address, wallet.signer.credential);
-  return { wallet, signer: wallet.signer };
+  try {
+    const wallet = await client.recoverFromPasskey({});
+    saveStoredAltanaWallet(wallet.address, wallet.signer.credential);
+    return { wallet, signer: wallet.signer };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    // If passkey resolved to an unactivated counterfactual address, restore its saved credential
+    const match = msg.match(/0x[a-fA-F0-9]{40}/);
+    if (msg.includes("no keys registered in KeyStore yet") && match) {
+      const resolvedAddress = match[0] as `0x${string}`;
+      let credential = loadCredentialFromVault(resolvedAddress);
+      if (!credential) {
+        const res = await fetch(
+          `/api/auth/altana?walletAddress=${encodeURIComponent(resolvedAddress)}`
+        ).catch(() => null);
+        const data = res && res.ok ? await res.json().catch(() => null) : null;
+        if (data?.found && data?.credential) {
+          credential = data.credential as PasskeyCredential;
+        }
+      }
+      if (credential) {
+        const signer = signerFromPasskey(credential);
+        saveStoredAltanaWallet(resolvedAddress, credential);
+        return {
+          wallet: { address: resolvedAddress, signer } as Wallet,
+          signer,
+        };
+      }
+    }
+    throw err;
+  }
 }
 
 export async function getStoredOrCreatePasskeyWallet(): Promise<{

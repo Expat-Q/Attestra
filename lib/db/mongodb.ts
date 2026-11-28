@@ -49,6 +49,14 @@ export interface VerificationCheckpointDoc {
   updatedAt: string;
 }
 
+export interface AltanaWalletDoc {
+  _id?: string;
+  walletAddress: string;
+  credential: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
 declare global {
   // eslint-disable-next-line no-var
   var _mongoClientPromise: Promise<MongoClient> | undefined;
@@ -90,5 +98,6 @@ export async function getCollections() {
     checkpoints: db.collection<VerificationCheckpointDoc>(
       "verification_checkpoints"
     ),
+    altanaWallets: db.collection<AltanaWalletDoc>("altana_wallets"),
   };
 }
