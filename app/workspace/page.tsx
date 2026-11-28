@@ -283,7 +283,7 @@ export default function WorkspacePage() {
 
       if (res.status === 402) {
         const challenge = await res.json().catch(() => ({}));
-        if (!challenge?.paymentRequirements || !publicClient) {
+        if (!challenge?.paymentRequirements || (!isAltana && !publicClient)) {
           setX402StatusMessage(null);
           setStreamError(
             challenge?.message ||
@@ -309,6 +309,9 @@ export default function WorkspacePage() {
             challenge.paymentRequirements
           );
         } else {
+          if (!publicClient) {
+            throw new Error("Celo RPC client is not ready yet.");
+          }
           setX402StatusMessage(
             `Sign x402 authorization (${formatUsdt(
               challenge.requiredAmountUsdt ?? pricing?.priceUsdt ?? 0.1

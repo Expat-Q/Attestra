@@ -21,18 +21,12 @@ function encodeSSE(event: VerificationSSEEvent): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
 }
 
-async function settleX402Payment(
-  paymentHeader: string,
+function buildCeloUsdtPaymentRequirements(
   requiredAmountUsdt: number,
   payTo: string
-): Promise<{ ok: boolean; txHash?: string; error?: string }> {
-  const apiKey = process.env.X402_FACILITATOR_API_KEY;
-  if (!apiKey) {
-    return { ok: false, error: "X402_FACILITATOR_API_KEY is not configured." };
-  }
-
+) {
   const atomicUnits = String(Math.round(requiredAmountUsdt * 1_000_000));
-  const paymentRequirements = {
+  return {
     scheme: "exact",
     network: "eip155:42220",
     amount: atomicUnits,
@@ -45,6 +39,22 @@ async function settleX402Payment(
       assetTransferMethod: "eip3009",
     },
   };
+}
+
+async function settleX402Payment(
+  paymentHeader: string,
+  requiredAmountUsdt: number,
+  payTo: string
+): Promise<{ ok: boolean; txHash?: string; error?: string }> {
+  const apiKey = process.env.X402_FACILITATOR_API_KEY;
+  if (!apiKey) {
+    return { ok: false, error: "X402_FACILITATOR_API_KEY is not configured." };
+  }
+
+  const paymentRequirements = buildCeloUsdtPaymentRequirements(
+    requiredAmountUsdt,
+    payTo
+  );
 
   try {
     const decodedPayload = JSON.parse(
@@ -265,14 +275,10 @@ export async function POST(req: NextRequest) {
             )} USD₮ on Celo Mainnet is required via x402.`,
             requiredAmountUsdt: priceUsdt,
             payToAddress: payTo,
-            paymentRequirements: {
-              scheme: "exact",
-              network: "eip155:42220",
-              maxAmountRequired: String(Math.round(priceUsdt * 1_000_000)),
-              payTo,
-              asset: CELO_USDT,
-              resource: req.nextUrl.pathname,
-            },
+            paymentRequirements: buildCeloUsdtPaymentRequirements(
+              priceUsdt,
+              payTo
+            ),
           },
           { status: 402 }
         );

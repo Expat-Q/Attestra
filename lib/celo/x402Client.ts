@@ -21,9 +21,16 @@ const EIP712_DOMAIN_ABI = [
 export interface X402PaymentRequirements {
   scheme: string;
   network: string;
-  maxAmountRequired: string;
+  amount?: string;
+  maxAmountRequired?: string;
   payTo: Address;
   asset: Address;
+  maxTimeoutSeconds?: number;
+  extra?: {
+    name?: string;
+    version?: string;
+    assetTransferMethod?: string;
+  };
   resource?: string;
 }
 
@@ -93,7 +100,11 @@ export async function buildX402PaymentHeader(params: {
   const randomBytes = new Uint8Array(32);
   crypto.getRandomValues(randomBytes);
   const nonce = toHex(randomBytes);
-  const value = BigInt(requirements.maxAmountRequired);
+  const amountRaw = requirements.amount ?? requirements.maxAmountRequired;
+  if (!amountRaw) {
+    throw new Error("x402 payment requirement is missing amount.");
+  }
+  const value = BigInt(amountRaw);
 
   const signature = await signTypedDataAsync({
     domain: {

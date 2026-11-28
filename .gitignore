@@ -25,3 +25,6 @@ pnpm-debug.log*
 *.log
 .DS_Store
 Thumbs.db
+
+# Local Remotion demo video studio
+/demo-video/
