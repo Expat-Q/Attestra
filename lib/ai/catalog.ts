@@ -172,7 +172,7 @@ export function getDailyLimits() {
     ),
     unverifiedDailyLimit: Math.max(
       1,
-      Number(process.env.UNVERIFIED_DAILY_LIMIT || 2)
+      Number(process.env.UNVERIFIED_DAILY_LIMIT || 5)
     ),
   };
 }

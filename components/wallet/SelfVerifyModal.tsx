@@ -209,7 +209,7 @@ export function SelfVerifyModal({
               </span>
             </li>
             <li className="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-              <span>Unverified (max 2/day)</span>
+              <span>Unverified (max 5/day)</span>
               <span className="font-mono whitespace-nowrap">$0.10 / $0.15</span>
             </li>
           </ul>

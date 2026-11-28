@@ -372,7 +372,7 @@ export default function LandingPage() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Plus $0.00 Free Test preset · 2 verifications/day limit
+                    Plus $0.00 Free Test preset · 5 verifications/day limit
                   </p>
                 </div>
                 <ul className="space-y-2 text-xs text-[var(--text-secondary)]">
