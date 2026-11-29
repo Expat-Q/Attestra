@@ -172,7 +172,14 @@ export interface VerificationProgressState {
   };
   grounding: Record<
     ExternalSourceName,
-    { status: ExecutionStatus; claimsChecked?: number; error?: string }
+    {
+      status: ExecutionStatus;
+      /** Number of results this source actually returned. */
+      resultsFound?: number;
+      /** Short honest detail, e.g. "paid $0.005" or "restored from previous run". */
+      detail?: string;
+      error?: string;
+    }
   >;
   synthesis: {
     status: ExecutionStatus;

@@ -297,10 +297,21 @@ export function VerificationProgress({
                   <StatusLabel status={state.status} />
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  {state.claimsChecked !== undefined
-                    ? `${state.claimsChecked} claims checked`
-                    : state.error
+                  {state.error && state.status === "failed"
                     ? state.error
+                    : state.resultsFound !== undefined
+                    ? [
+                        state.resultsFound === 0
+                          ? "No results found"
+                          : `${state.resultsFound} result${
+                              state.resultsFound === 1 ? "" : "s"
+                            } found`,
+                        state.detail,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : state.detail
+                    ? state.detail
                     : state.status === "running"
                     ? "Querying source..."
                     : "Pending alignment"}

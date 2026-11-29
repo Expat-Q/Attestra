@@ -45,6 +45,7 @@ export interface VerificationCheckpointDoc {
   claimsToVerify?: string[];
   citationAudits?: unknown[];
   sourcesChecked?: string[];
+  groundingCounts?: { tavily: number; arxiv: number; celoBuy: number };
   expiresAt: string;
   updatedAt: string;
 }

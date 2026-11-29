@@ -324,19 +324,27 @@ Return ONLY compact valid JSON (no markdown outside JSON) where "models" uses ex
   if (checkpoint && checkpoint.stage >= 3 && checkpoint.citationAudits) {
     citationAudits = checkpoint.citationAudits as CitationAuditItem[];
     celoBuyTxHash = checkpoint.sourcesChecked?.[0];
+    const counts = checkpoint.groundingCounts;
+    const restored = "restored from previous run";
     emit({
       type: "stage_update",
       payload: {
         grounding: {
-          arXiv: { status: "completed", claimsChecked: claimsToVerify.length },
+          arXiv: {
+            status: "completed",
+            resultsFound: counts?.arxiv,
+            detail: restored,
+          },
           "Tavily Search": {
             status: "completed",
-            claimsChecked: claimsToVerify.length,
+            resultsFound: counts?.tavily,
+            detail: restored,
           },
           "Celo Buy": {
-            status: celoBuyTxHash ? "completed" : "failed",
-            claimsChecked: celoBuyTxHash ? claimsToVerify.length : undefined,
-            ...(celoBuyTxHash ? {} : { error: "Celo Buy not configured on prior run" }),
+            status: celoBuyTxHash || (counts?.celoBuy ?? 0) > 0 ? "completed" : "failed",
+            resultsFound: counts?.celoBuy,
+            detail: restored,
+            ...(celoBuyTxHash || counts ? {} : { error: "Celo Buy unavailable on prior run" }),
           },
         },
       },
@@ -351,32 +359,26 @@ Return ONLY compact valid JSON (no markdown outside JSON) where "models" uses ex
 
     celoBuyTxHash = celoBuyResult.txHash;
 
+    const tavilyOk = tavilyResult.available && !tavilyResult.error;
+    const celoBuyOk = celoBuyResult.configured && !celoBuyResult.error;
+
     emit({
       type: "stage_update",
       payload: {
         grounding: {
           arXiv: {
             status: "completed",
-            claimsChecked: claimsToVerify.length,
+            resultsFound: arxivSnippets.length,
           },
           "Tavily Search": {
-            status:
-              tavilyResult.available && !tavilyResult.error
-                ? "completed"
-                : "failed",
-            claimsChecked: tavilyResult.available
-              ? claimsToVerify.length
-              : undefined,
+            status: tavilyOk ? "completed" : "failed",
+            resultsFound: tavilyOk ? tavilyResult.snippets.length : undefined,
             error: tavilyResult.error,
           },
           "Celo Buy": {
-            status:
-              celoBuyResult.configured && !celoBuyResult.error
-                ? "completed"
-                : "failed",
-            claimsChecked: celoBuyResult.configured
-              ? claimsToVerify.length
-              : undefined,
+            status: celoBuyOk ? "completed" : "failed",
+            resultsFound: celoBuyOk ? celoBuyResult.snippets.length : undefined,
+            detail: celoBuyOk && celoBuyResult.txHash ? "paid via x402" : undefined,
             error: celoBuyResult.error,
           },
         },
@@ -403,6 +405,11 @@ Return ONLY compact valid JSON (no markdown outside JSON) where "models" uses ex
               stage: 3,
               citationAudits,
               sourcesChecked: celoBuyTxHash ? [celoBuyTxHash] : [],
+              groundingCounts: {
+                tavily: tavilyResult.snippets.length,
+                arxiv: arxivSnippets.length,
+                celoBuy: celoBuyResult.snippets.length,
+              },
               expiresAt: expiresIso,
               updatedAt: new Date().toISOString(),
             },
