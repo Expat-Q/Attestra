@@ -9,6 +9,89 @@ export interface ModelRunResult {
   error?: string;
 }
 
+function repairJson(jsonStr: string): unknown {
+  try {
+    return JSON.parse(jsonStr);
+  } catch {
+    // 1. Remove trailing commas before } or ]
+    const cleaned = jsonStr.replace(/,\s*([}\]])/g, "$1");
+
+    // 2. Fix unescaped backslashes in JSON strings (common with LaTeX formulas from LLMs)
+    let inString = false;
+    let result = "";
+    for (let i = 0; i < cleaned.length; i++) {
+      const ch = cleaned[i];
+      if (ch === '"') {
+        let bsCount = 0;
+        let k = i - 1;
+        while (k >= 0 && cleaned[k] === "\\") {
+          bsCount++;
+          k--;
+        }
+        if (bsCount % 2 === 0) {
+          inString = !inString;
+        }
+        result += ch;
+      } else if (inString && ch === "\\") {
+        const next = cleaned[i + 1];
+        if (next === "\\") {
+          // Already an escaped backslash \\ -> preserve both
+          result += "\\\\";
+          i++;
+        } else if (
+          next === '"' ||
+          next === "/" ||
+          next === "b" ||
+          next === "f" ||
+          next === "n" ||
+          next === "r" ||
+          next === "t" ||
+          (next === "u" && /^[0-9a-fA-F]{4}$/.test(cleaned.slice(i + 2, i + 6)))
+        ) {
+          result += ch;
+        } else {
+          // Invalid escape sequence like \alpha, \sqrt, \$ -> escape the backslash
+          result += "\\\\";
+        }
+      } else {
+        result += ch;
+      }
+    }
+
+    try {
+      return JSON.parse(result);
+    } catch {
+      // 3. Fallback: escape raw control characters / unescaped newlines inside strings
+      let safeStr = "";
+      let inside = false;
+      for (let j = 0; j < result.length; j++) {
+        const c = result[j];
+        if (c === '"') {
+          let bsCount = 0;
+          let k = j - 1;
+          while (k >= 0 && result[k] === "\\") {
+            bsCount++;
+            k--;
+          }
+          if (bsCount % 2 === 0) {
+            inside = !inside;
+          }
+          safeStr += c;
+        } else if (inside && c === "\n") {
+          safeStr += "\\n";
+        } else if (inside && c === "\r") {
+          safeStr += "\\r";
+        } else if (inside && c === "\t") {
+          safeStr += "\\t";
+        } else {
+          safeStr += c;
+        }
+      }
+      return JSON.parse(safeStr);
+    }
+  }
+}
+
 export function extractJsonObject(raw: string): unknown {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -18,7 +101,7 @@ export function extractJsonObject(raw: string): unknown {
   if (firstBrace === -1 || lastBrace === -1) {
     throw new Error("Model did not return a JSON object.");
   }
-  return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+  return repairJson(candidate.slice(firstBrace, lastBrace + 1));
 }
 
 const FREE_FALLBACK_MODELS = [

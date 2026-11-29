@@ -3,6 +3,7 @@ import type {
   AlignedStep,
   CitationAuditItem,
   ModelPresetId,
+  ModelStepView,
   VerificationMode,
   VerificationReport,
   VerificationSSEEvent,
@@ -34,6 +35,170 @@ export interface PipelineInput {
   selfVerified: boolean;
   paymentAmountUsdt: number;
   x402TxHash?: string;
+}
+
+function checkFinalAnswersDivergent(
+  models: string[],
+  modelResults: Record<string, ModelRunResult>
+): { divergent: boolean; answers: Array<{ modelId: string; answer: string }> } {
+  const answers: Array<{ modelId: string; answer: string }> = [];
+  for (const m of models) {
+    const res = modelResults[m];
+    if (res?.ok && res.solution?.finalAnswer) {
+      answers.push({ modelId: m, answer: res.solution.finalAnswer.trim() });
+    }
+  }
+
+  if (answers.length < 2) {
+    return { divergent: false, answers };
+  }
+
+  // 1. Exact identical match
+  const allIdentical = answers.every((a) => a.answer === answers[0].answer);
+  if (allIdentical) {
+    return { divergent: false, answers };
+  }
+
+  // 2. Normalized string comparison (strip formatting, punctuation, casing)
+  const normalize = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[`*$#_~]/g, "")
+      .replace(/\\(?:text|mathrm|mathbf)\{([^}]+)\}/g, "$1")
+      .replace(/[\$(){}\[\]]/g, "")
+      .replace(/\s+/g, " ")
+      .replace(/^[.\s,:;]+|[.\s,:;]+$/g, "")
+      .trim();
+
+  const normalized = answers.map((a) => normalize(a.answer));
+  if (normalized.every((n) => n === normalized[0])) {
+    return { divergent: false, answers };
+  }
+
+  // 3. Numerical discrepancy check: extract numbers and compare
+  const extractNumbers = (str: string) => {
+    const matches = str.match(/-?\b\d+(?:\.\d+)?\b/g);
+    return matches ? matches.join(",") : null;
+  };
+  const numbers = answers.map((a) => extractNumbers(a.answer));
+  const nonNullNumbers = numbers.filter((n): n is string => n !== null);
+  if (nonNullNumbers.length >= 2 && new Set(nonNullNumbers).size > 1) {
+    return { divergent: true, answers };
+  }
+
+  // 4. Polarity / boolean discrepancy check
+  const getPolarity = (str: string): "positive" | "negative" | null => {
+    const lower = str.toLowerCase();
+    if (
+      /\b(not|no|false|incorrect|invalid|impossible|fails|diverges|unstable|cannot|contradicts|disagree)\b/.test(
+        lower
+      )
+    ) {
+      return "negative";
+    }
+    if (
+      /\b(yes|true|correct|valid|possible|holds|converges|stable|proves|verified|agree)\b/.test(
+        lower
+      )
+    ) {
+      return "positive";
+    }
+    return null;
+  };
+  const polarities = answers
+    .map((a) => getPolarity(a.answer))
+    .filter((p): p is "positive" | "negative" => p !== null);
+  if (polarities.length >= 2 && new Set(polarities).size > 1) {
+    return { divergent: true, answers };
+  }
+
+  // 5. Token overlap / Jaccard similarity on normalized tokens
+  const wordSets = normalized.map(
+    (n) => new Set(n.split(/\s+/).filter((w) => w.length > 2))
+  );
+  for (let i = 0; i < wordSets.length; i++) {
+    for (let j = i + 1; j < wordSets.length; j++) {
+      const setA = wordSets[i];
+      const setB = wordSets[j];
+      const intersection = new Set([...setA].filter((x) => setB.has(x)));
+      const union = new Set([...setA, ...setB]);
+      const similarity = union.size === 0 ? 1 : intersection.size / union.size;
+      if (similarity < 0.7) {
+        return { divergent: true, answers };
+      }
+    }
+  }
+
+  return { divergent: false, answers };
+}
+
+function applyContradictionSanityCheck(
+  steps: AlignedStep[],
+  models: string[],
+  modelResults: Record<string, ModelRunResult>
+): void {
+  const hasContradictory = steps.some((s) => s.outcome === "contradictory");
+  if (hasContradictory) {
+    return;
+  }
+
+  const { divergent, answers } = checkFinalAnswersDivergent(models, modelResults);
+  if (!divergent) {
+    return;
+  }
+
+  const divergenceSummary = answers
+    .map((a) => `${a.modelId.split("/").pop()}: ${a.answer.slice(0, 60)}`)
+    .join(" vs ");
+
+  const lastStep = steps.length > 0 ? steps[steps.length - 1] : undefined;
+  const isConclusionStep =
+    lastStep &&
+    /final|conclusion|answer|verdict|result|solution/i.test(lastStep.claim);
+
+  if (isConclusionStep && lastStep) {
+    lastStep.outcome = "contradictory";
+    lastStep.notes = `Divergent final answers flagged: ${divergenceSummary}`;
+    for (const m of models) {
+      const ans = modelResults[m]?.solution?.finalAnswer;
+      if (ans) {
+        if (!lastStep.models[m]) {
+          lastStep.models[m] = {
+            present: true,
+            summary: ans.length > 80 ? `${ans.slice(0, 77)}...` : ans,
+            fullReasoning: ans,
+          };
+        } else if (
+          !lastStep.models[m].fullReasoning ||
+          lastStep.models[m].fullReasoning.length < 20
+        ) {
+          lastStep.models[m].fullReasoning = ans;
+        }
+      }
+    }
+  } else {
+    const divergenceModelsMap: Record<string, ModelStepView> = {};
+    for (const m of models) {
+      const ans = modelResults[m]?.solution?.finalAnswer;
+      divergenceModelsMap[m] = {
+        present: Boolean(ans),
+        summary: ans
+          ? ans.length > 80
+            ? `${ans.slice(0, 77)}...`
+            : ans
+          : "Omitted / Failed",
+        fullReasoning: ans || "No final answer returned by this model.",
+      };
+    }
+
+    steps.push({
+      stepNumber: steps.length + 1,
+      claim: "Final Conclusion & Result",
+      outcome: "contradictory",
+      notes: `Divergent final answers flagged: ${divergenceSummary}`,
+      models: divergenceModelsMap,
+    });
+  }
 }
 
 export async function runVerificationPipeline(
@@ -157,10 +322,12 @@ export async function runVerificationPipeline(
   const modelKeysList = models.map((m) => `"${m}"`).join(", ");
   const alignmentSystemPrompt = `You are a concise academic step-alignment engine.
 Compare the step claims from these models: ${modelKeysList}.
-Align them into sequential steps (max 6 steps) and classify each step as:
+Align them into sequential steps (max 10 steps) and classify each step as:
 - "agreed": all available models agree on the step/claim
 - "missing_in_some": one or more models omitted a key assumption, step, or edge case
 - "contradictory": models directly disagree on facts, math, or logic
+
+CRITICAL: Compare the models' final conclusions/answers. If models reach conflicting, divergent, or incompatible final conclusions, classify that concluding step as "contradictory" with an explanatory note.
 
 Also output "claimsToVerify": up to 3 short empirical facts, theorems, or citations to fact-check.
 
@@ -211,13 +378,14 @@ Return ONLY compact valid JSON (no markdown outside JSON) where "models" uses ex
       steps: checkpoint.hydratedSteps as AlignedStep[],
       claimsToVerify: checkpoint.claimsToVerify || [],
     };
+    applyContradictionSanityCheck(alignment.steps, models, modelResults);
   } else {
     const rawAlignment = await callOpenRouter(
       arbiterModel,
       alignmentSystemPrompt,
       alignmentUserPrompt,
-      allFree ? 45_000 : 25_000,
-      allFree ? undefined : 1400
+      allFree ? 45_000 : 30_000,
+      allFree ? undefined : 2400
     );
     const alignmentRaw = StepAlignmentResponseSchema.parse(
       extractJsonObject(rawAlignment)
@@ -258,6 +426,9 @@ Return ONLY compact valid JSON (no markdown outside JSON) where "models" uses ex
       steps: hydratedSteps,
       claimsToVerify: alignmentRaw.claimsToVerify,
     };
+
+    // Sanity check: if final answers differ but zero steps are marked contradictory, flag it
+    applyContradictionSanityCheck(alignment.steps, models, modelResults);
 
     if (collections) {
       await collections.checkpoints
