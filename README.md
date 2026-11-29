@@ -140,7 +140,7 @@ Progress streams to the browser over **Server-Sent Events**, so users watch each
 
 | Preset | Models | Self-verified | Unverified |
 |---|---|---|---|
-| **Free Test** | Nemotron 3 Nano Reasoning, Nemotron 3.5 Lightning, ERNIE 5.5 Flash (OpenRouter `:free`) | \$0.00 | \$0.00 |
+| **Free Test** | Nemotron 3 Nano Reasoning, Nemotron 3.5 Lightning, ERNIE 5.5 Flash (OpenRouter `:free`) | \$0.01 | \$0.01 |
 | **Balanced Fast** | GPT-OSS 120B, Qwen 3.8 27B, GPT-OSS 20B (Groq) | From \$0.02 (subsidized) | \$0.10 |
 | **Frontier Deep Audit** | Claude Sonnet 4.5, Gemini 2.5 Flash, DeepSeek Chat | From \$0.06 (subsidized) | \$0.15 |
 | **Custom** | Any 3 OpenRouter models | Dynamically priced | Dynamically priced |
