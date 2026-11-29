@@ -141,9 +141,11 @@ Progress streams to the browser over **Server-Sent Events**, so users watch each
 | Preset | Models | Self-verified | Unverified |
 |---|---|---|---|
 | **Free Test** | Nemotron 3 Nano Reasoning, Nemotron 3.5 Lightning, ERNIE 5.5 Flash (OpenRouter `:free`) | \$0.00 | \$0.00 |
-| **Balanced Fast** | GPT-OSS 120B, Qwen 3.8 27B, GPT-OSS 20B (Groq) | \$0.02 (first 3/day), then \$0.05 | \$0.10 |
-| **Frontier Deep Audit** | Claude Sonnet 4.5, Gemini 2.5 Flash, DeepSeek Chat | \$0.06 (first 3/day), then \$0.08 | \$0.15 |
-| **Custom** | Any 3 OpenRouter models | Priced from estimated API cost (≥2× coverage) | Same |
+| **Balanced Fast** | GPT-OSS 120B, Qwen 3.8 27B, GPT-OSS 20B (Groq) | From \$0.02 (subsidized) | \$0.10 |
+| **Frontier Deep Audit** | Claude Sonnet 4.5, Gemini 2.5 Flash, DeepSeek Chat | From \$0.06 (subsidized) | \$0.15 |
+| **Custom** | Any 3 OpenRouter models | Dynamically priced | Dynamically priced |
+
+Pricing is computed server-side in [`lib/ai/catalog.ts`](lib/ai/catalog.ts). Self-verified humans get a limited number of subsidized runs per day, after which the standard verified rate applies. All prices guarantee at least 2× API cost coverage.
 
 ---
 
@@ -179,7 +181,7 @@ Self Agent ID changes how the product behaves, not just how it looks:
 
 * **Registration**: users scan a QR code in the Self app (`requestRegistration`). Attestra polls mainnet status with `getAgentsForHuman(address, { network: "mainnet" })`.
 * **Per-human quota**: daily usage is keyed by the Self **nullifier hash**, not the wallet address. Creating more wallets doesn't give a verified human more cheap runs.
-* **Tiered pricing**: verified humans get subsidized rates (first 3 runs/day) and **10 verifications/day**. Unverified wallets pay the standard rate and get **5/day**.
+* **Tiered pricing**: verified humans get subsidized rates and **10 verifications/day**. Unverified wallets pay the standard rate and get **5/day**.
 * **Server-side enforcement**: `/api/verify` checks the Self session and quota and computes the price *before* issuing the x402 challenge, so the client can't pick its own tier.
 
 Relevant code: [`app/api/auth/self/route.ts`](app/api/auth/self/route.ts), [`app/api/quota/route.ts`](app/api/quota/route.ts), [`app/api/verify/route.ts`](app/api/verify/route.ts), [`lib/ai/catalog.ts`](lib/ai/catalog.ts).
@@ -258,63 +260,18 @@ Long AI runs on serverless platforms can time out. Attestra makes sure users nev
 
 ---
 
-## 📁 Project Structure
-
-```
-app/
-  page.tsx                    Landing page
-  workspace/page.tsx          Verification workspace (submit, pay, live progress)
-  report/[id]/page.tsx        Shareable verification report
-  agent-card.json/route.ts    ERC-8004 agent card
-  api/verify/route.ts         x402 challenge + settlement, quota, SSE pipeline
-  api/quota/route.ts          Self tier + daily quota + pricing
-  api/auth/self/route.ts      Self Agent ID registration and status
-  api/auth/altana/route.ts    Altana passkey credential persistence
-  api/models/route.ts         Model catalog
-  api/reports/[id]/route.ts   Report fetch
-lib/
-  ai/pipeline.ts              4-stage pipeline, checkpoints, fallbacks
-  ai/models.ts                OpenRouter / Groq clients
-  ai/grounding.ts             Tavily + arXiv grounding
-  ai/catalog.ts               Presets, pricing, daily limits
-  celo/x402Client.ts          External-wallet EIP-3009 signing
-  celo/altanaClient.ts        Altana wallet, session keys, x402 signing, withdraw
-  celo/buy.ts                 Celo Buy x402 client (agent as buyer)
-  db/mongodb.ts               Collections
-components/                   Workspace, report, wallet, and UI components
-scripts/
-  register-erc8004.mjs        ERC-8004 agent registration
-  send-tagged-tx.mjs          ERC-8021 attribution tagging
-```
-
----
-
 ## 🛠️ Local Setup
 
 ```bash
 git clone https://github.com/Expat-Q/Attestra.git
 cd Attestra
 npm install
-cp .env.example .env.local   # fill in the values below
+cp .env.example .env.local   # fill in your credentials (see .env.example for all required keys)
 npm run dev                  # http://localhost:3000
 ```
 
-| Variable | Purpose |
-|---|---|
-| `PUBLIC_APP_URL` | Public URL (used for the ERC-8004 agent card) |
-| `OPENROUTER_API_KEY` | Stage 1–4 models via OpenRouter |
-| `GROQ_API_KEY` | Balanced Fast preset |
-| `TAVILY_API_KEY` | Web grounding (arXiv needs no key) |
-| `X402_PAY_TO_ADDRESS` | Wallet that receives USD₮ payments |
-| `X402_FACILITATOR_API_KEY` | Celo x402 facilitator key |
-| `CELO_ATTRIBUTION_TAG` | ERC-8021 attribution tag |
-| `CELO_BUY_ENDPOINT`, `AGENT_WALLET_PRIVATE_KEY` | Optional Celo Buy grounding, paid by the agent wallet |
-| `SELF_APP_ID`, `SELF_SCOPE` | Self Agent ID |
-| `MONGODB_URI` | MongoDB Atlas connection string |
-| `FREE_PRESET_TEST_PRICE_USDT` | Optional: charge a small amount on the Free preset to test x402 (default `0`) |
-| `VERIFIED_DAILY_LIMIT`, `UNVERIFIED_DAILY_LIMIT`, `SUBSIDIZED_DAILY_LIMIT` | Optional quota overrides (defaults 10 / 5 / 3) |
+All required environment variables are listed in [`.env.example`](.env.example). No real credentials are stored in the repo.
 
-Checks:
 ```bash
 npm run typecheck
 npm run build
@@ -325,7 +282,7 @@ npm run build
 ## 🚀 Deployment on Vercel
 
 1. Import the repo into Vercel (framework preset: Next.js).
-2. Add the environment variables above in **Project → Settings → Environment Variables**.
+2. Add the environment variables from `.env.example` in **Project → Settings → Environment Variables**.
 3. Enable **Fluid Compute** so `/api/verify` can run up to 180 seconds.
 4. Deploy. Every push to `main` redeploys automatically.
 
