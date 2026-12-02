@@ -34,6 +34,7 @@ Built for the **Celo "Agents Open for Business"** hackathon, targeting:
 - [On-Chain Proof (Celo Mainnet)](#-on-chain-proof-celo-mainnet)
 - [Architecture: The 4-Stage Verification Pipeline](#-architecture-the-4-stage-verification-pipeline)
 - [Payments: x402 v2 on Celo](#-payments-x402-v2-on-celo)
+- [Public Endpoints & Agent Access](#-public-endpoints--agent-access)
 - [Self Agent ID: Pricing Tiers per Human](#-self-agent-id-pricing-tiers-per-human)
 - [Altana Agent Wallets: Spend-Capped Session Keys](#-altana-agent-wallets-spend-capped-session-keys)
 - [Trust Model: Who Holds What](#-trust-model-who-holds-what)
@@ -175,6 +176,45 @@ Attestra is also an **x402 buyer**: in Stage 3 the agent wallet pays **Celo Buy*
 
 ---
 
+## 🤖 Public Endpoints & Agent Access
+
+All public discovery, pricing, and verification endpoints on `https://attestra-pi.vercel.app` are unauthenticated HTTP/JSON endpoints open to external agents (no cookies, browser session, or API key required from the caller):
+
+| Endpoint | Method | Purpose | Auth / Payment |
+|---|---|---|---|
+| `/agent-card.json` | `GET` | ERC-8004 agent registration metadata & pricing | Public (`200 OK`) |
+| `/api/models` | `GET` | Available model presets and per-model pricing | Public (`200 OK`) |
+| `/api/quota?address=0x...` | `GET` | Check Self verification status & daily quota | Public (`200 OK`) |
+| `/api/verify` | `POST` | Run 4-stage multi-AI verification (SSE stream) | x402 v2 (`402` -> `X-PAYMENT`) |
+
+### Quick Agent Probe
+
+```bash
+# 1. Discover ERC-8004 agent card & supported x402 service
+curl -s https://attestra-pi.vercel.app/agent-card.json
+
+# 2. Request a verification without payment to receive the x402 v2 challenge (HTTP 402)
+curl -i -X POST https://attestra-pi.vercel.app/api/verify \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "ask",
+    "presetId": "fast",
+    "walletAddress": "0x3C80818c4ebA036D54775Bd0D8994d3dfc0b7A25",
+    "queryText": "Derive the characteristic impedance of a lossless transmission line."
+  }'
+
+# 3. Sign the returned EIP-3009 paymentRequirements and retry with X-PAYMENT (base64 JSON)
+curl -N -X POST https://attestra-pi.vercel.app/api/verify \
+  -H "Content-Type: application/json" \
+  -H "X-PAYMENT: <base64-x402-v2-payload>" \
+  -d '{ ... }'
+```
+
+> [!NOTE]
+> If an automated cloud runner encounters an `HTTP 403` from Vercel's edge firewall, ensure **Vercel Attack Challenge Mode / Bot Protection** is disabled or bypassed for `/agent-card.json` and `/api/*`. Standard HTTP clients (`curl`, `python-requests`, `fetch`) receive `200 OK` / `402 Payment Required` directly.
+
+---
+
 ## 🪪 Self Agent ID: Pricing Tiers per Human
 
 Self Agent ID changes how the product behaves, not just how it looks:
@@ -273,6 +313,7 @@ npm run dev                  # http://localhost:3000
 All required environment variables are listed in [`.env.example`](.env.example). No real credentials are stored in the repo.
 
 ```bash
+npm test                     # run automated payment & agent flow tests (no secrets needed)
 npm run typecheck
 npm run build
 ```
